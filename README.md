@@ -37,3 +37,7 @@ and what to do when something looks wrong.
 ## Build it yourself
 
 See [docs/development.md](docs/development.md).
+
+## Licence
+
+[Apache 2.0](LICENSE)
