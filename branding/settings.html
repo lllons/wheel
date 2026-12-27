@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wheel settings</title>
+<link rel="stylesheet" href="../ui/settings.css">
+</head>
+<body>
+<main>
+  <section>
+    <label class="row"><span>Use the wheel for Alt+Tab<small>When off, you get the normal Windows switcher.</small></span><input type="checkbox" id="enabled"></label>
+    <label class="row"><span>Start with Windows<small>Starts in the tray with administrator rights.</small></span><input type="checkbox" id="startup"></label>
+  </section>
+  <section>
+    <label class="row"><span>Wheel size<small>Grows by itself when more than 8 apps are open.</small></span><input type="range" id="size" min="320" max="640" step="20"><output for="size"></output></label>
+    <label class="row"><span>Hold delay<small>A quicker Alt+Tab switches without showing the wheel.</small></span><input type="range" id="delay" min="0" max="600" step="25"><output for="delay"></output></label>
+  </section>
+  <h2>Hidden apps</h2>
+  <p>Ticked apps never appear on the wheel. Open an app to see it here.</p>
+  <section id="apps"></section>
+  <p id="error" role="alert"></p>
+</main>
+<script src="sample.js"></script>
+<script src="../ui/settings.js"></script>
+</body>
+</html>

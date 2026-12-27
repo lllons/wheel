@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: dark; --ink: #0f1115; --text: #fff; --muted: #a9afbd; --key: #262a33; --edge: #3a4050; }
+  .light { color-scheme: light; --ink: #e9ecf3; --text: #14161b; --muted: #575d6b; --key: #fff; --edge: #c6ccd9; }
+  body { margin: 0; height: 100vh; overflow: hidden; position: relative; background: var(--ink); color: var(--text);
+    font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+  iframe { position: absolute; border: 0; background: transparent; color-scheme: inherit; }
+  .copy { position: absolute; }
+  .brand { display: flex; align-items: center; gap: .28em; font-weight: 650; letter-spacing: -.03em; line-height: 1; }
+  .brand img { width: .92em; height: .92em; }
+  .line { font-weight: 500; letter-spacing: -.01em; line-height: 1.25; margin: 0; }
+  .note { color: var(--muted); margin: 0; line-height: 1.4; }
+  .keys { display: flex; align-items: center; gap: 12px; font: 600 22px "Segoe UI Variable Text", "Segoe UI"; }
+  .keys b { font-weight: 600; padding: 11px 24px; border-radius: 10px; background: var(--key); border: 1px solid var(--edge); border-bottom-width: 4px; }
+  .keys b.on { background: #3d68bd; border-color: #6d9af2; color: #fff; }
+</style>
+<body>
+<script>
+const q = new URLSearchParams(location.search);
+const view = q.get("view"), theme = q.get("theme") || "dark", selected = q.get("selected") || 1;
+document.documentElement.className = theme;
+const wheel = (style) => `<iframe style="${style}" src="wheel.html?theme=${theme}&selected=${selected}"></iframe>`;
+const brand = (size) => `<div class="brand" style="font-size:${size}px"><img src="../icon.svg">Wheel</div>`;
+const tagline = "Hold Alt+Tab. Point. Let go.";
+const note = "A radial app switcher for Windows";
+const keys = (tab) => `<div class="keys"><b class="on">Alt</b>+<b class="${tab ? "on" : ""}">Tab</b></div>`;
+document.body.innerHTML = {
+  banner: () => wheel("width:760px;height:760px;right:-10px;top:-130px") +
+    `<div class="copy" style="left:90px;top:136px">${brand(112)}<p class="line" style="font-size:38px;margin-top:30px">${tagline}</p><p class="note" style="font-size:24px;margin-top:8px">${note}</p></div>`,
+  social: () => wheel("width:680px;height:680px;right:-20px;top:-20px") +
+    `<div class="copy" style="left:80px;top:178px">${brand(120)}<p class="line" style="font-size:40px;margin-top:36px">${tagline}</p><p class="note" style="font-size:26px;margin-top:10px">${note}</p></div>`,
+  gallery: () => wheel("width:640px;height:640px;left:315px;top:10px") +
+    `<div class="copy" style="left:0;right:0;bottom:34px;display:flex;justify-content:center">${keys(true)}</div>`,
+  settings: () => `<iframe style="width:480px;height:680px;right:90px;top:40px;border-radius:12px" src="settings.html?theme=${theme}"></iframe>` +
+    `<div class="copy" style="left:90px;top:270px;width:520px"><p class="line" style="font-size:52px;font-weight:650">Set it up your way.</p><p class="note" style="font-size:25px;margin-top:18px">Change the size and hold delay, or keep apps off the wheel.</p></div>`,
+  demo: () => wheel("width:540px;height:540px;left:30px;top:0") +
+    `<div class="copy" style="left:0;right:0;bottom:22px;display:flex;justify-content:center">${keys(q.get("tab"))}</div>`,
+  logo: () => `<style>body{background:transparent}</style><img src="../icon.svg" style="width:100vw;height:100vh;display:block">`,
+}[view]();
+</script>
+</body>

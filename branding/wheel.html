@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../ui/wheel.css">
+<style>svg.open { animation: none; }</style>
+<svg id="wheel" xmlns="http://www.w3.org/2000/svg"></svg>
+<script src="sample.js"></script>
+<script src="../ui/wheel.js"></script>
+<script>
+const selected = Number(query.get("selected") ?? 1);
+const hub = 220 - 440 * 0.22;
+const app = apps[selected];
+handlers.open({ payload: {
+  half: 244, outer: 220, hub, preview: [-hub * 0.64, -hub * 0.37, hub * 1.28, hub * 0.8],
+  accent, apps, current: true, selection: { selected, window: 0, title: app.title, preview: false },
+} });
+// In the app Windows draws a live thumbnail here; stand in with a plain window.
+const [x, y, width, height] = wheel.preview;
+const lines = [58, 84, 70, 40, 76].map((w, i) => `<rect x="46" y="${24 + i * 14}" width="${w}" height="5" rx="2.5" fill="#c9cfdb"/>`).join("");
+const page = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100"><rect width="160" height="100" rx="5" fill="#f7f8fb"/><path d="M0 14h36v86H5a5 5 0 0 1-5-5z" fill="#e6e9f0"/><path d="M0 14V5a5 5 0 0 1 5-5h150a5 5 0 0 1 5 5v9z" fill="${app.color}"/>${lines}</svg>`;
+wheel.fallback.setAttribute("href", "data:image/svg+xml," + encodeURIComponent(page));
+for (const [k, v] of Object.entries({ x, y, width, height })) wheel.fallback.setAttribute(k, v);
+</script>
