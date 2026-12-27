@@ -1,0 +1,28 @@
+:root {
+  color-scheme: light dark;
+  --accent: #5b8def;
+  --disc: light-dark(#f7f8fb, #1c1f26);
+  --hub: light-dark(#ffffff, #14161b);
+  --line: light-dark(#0000001f, #ffffff24);
+  --text: light-dark(#14161b, #ffffff);
+  --muted: light-dark(#575d6b, #a9afbd);
+  /* Mixed towards the text colour so any Windows accent stays visible on the disc. */
+  --edge: color-mix(in oklab, var(--accent) 72%, var(--text));
+}
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+svg { display: block; width: 100vw; height: 100vh; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; user-select: none; }
+svg.open { animation: open 90ms ease-out; }
+@keyframes open { from { opacity: 0; } }
+.disc { fill: var(--disc); stroke: var(--line); filter: drop-shadow(0 6px 10px #0006); }
+.hub { fill: var(--hub); stroke: var(--line); }
+.divider { stroke: var(--line); }
+.current { fill: none; stroke: var(--edge); stroke-width: 3; stroke-linecap: round; }
+.slice { fill: transparent; }
+.slice.on { fill: color-mix(in oklab, var(--edge) 50%, transparent); stroke: var(--edge); stroke-width: 1.5; }
+.number { fill: var(--muted); font-size: 10px; text-anchor: middle; }
+.on + .item .number { fill: var(--text); }
+.badge circle { fill: var(--text); }
+.badge text { fill: var(--disc); font-size: 10px; font-weight: 600; text-anchor: middle; }
+.label { color: var(--text); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.name { font-size: 16px; font-weight: 600; line-height: 24px; }
+.title { font-size: 11px; line-height: 16px; }

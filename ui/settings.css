@@ -1,0 +1,20 @@
+:root { color-scheme: light dark; --line: light-dark(#0000001a, #ffffff1f); }
+body {
+  margin: 0; font: 14px/20px "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  background: light-dark(#f3f4f7, #1b1d22); color: light-dark(#14161b, #f4f5f7); user-select: none;
+}
+main { padding: 20px; }
+section { background: light-dark(#ffffff, #25282f); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 16px; }
+section:empty { display: none; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 8px 16px; }
+.row + .row { border-top: 1px solid var(--line); }
+.row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+small, p { display: block; font-size: 12px; line-height: 16px; color: light-dark(#575d6b, #a9afbd); }
+h2 { font-size: 14px; font-weight: 600; margin: 24px 0 0; }
+p { margin: 0 0 8px; }
+input { accent-color: var(--accent); }
+input[type="checkbox"] { width: 18px; height: 18px; margin: 0; }
+input[type="range"] { width: 140px; }
+output { width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+img { width: 24px; height: 24px; }
+#error { color: light-dark(#b3261e, #ff9a92); }
