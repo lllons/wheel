@@ -23,6 +23,8 @@ use crate::settings;
 const MARGIN: f64 = 24.0;
 /// Mouse travel before the mouse takes over the selection, in logical pixels.
 const DEAD_ZONE: f64 = 30.0;
+/// How long the mouse rests on an app before the wheel shows its windows, or in the middle to go back.
+const HOVER: Duration = Duration::from_secs(1);
 
 /// Sizes in logical pixels, measured from the centre of the wheel.
 #[derive(Clone, Copy, Serialize)]
@@ -42,6 +44,15 @@ fn layout(size: f64, count: usize, screen: f64) -> Layout {
     let hub = outer - base * 0.22;
     let (w, h) = (hub * 1.28, hub * 0.8);
     Layout { half: outer + MARGIN, outer, hub, preview: [-w / 2.0, -h / 2.0 + hub * 0.03, w, h] }
+}
+
+/// Where a window's live thumbnail goes on its slice: over the icon that wheel.js would draw there.
+fn slice_thumbnail(layout: &Layout, slice: usize, count: usize) -> [f64; 4] {
+    let mid = (layout.outer + layout.hub) / 2.0;
+    let icon = 38f64.min((layout.outer - layout.hub) * 0.5).min(TAU * mid / count as f64 * 0.6);
+    let (sin, cos) = (slice as f64 / count as f64 * TAU).sin_cos();
+    let (w, h) = (icon * 1.6, icon * 1.15);
+    [mid * sin - w / 2.0, -mid * cos - 5.0 - h / 2.0, w, h]
 }
 
 /// The slice in the direction of (dx, dy). Slice 0 is at the top, then clockwise. Screen y grows downward.
@@ -90,7 +101,11 @@ struct Shown {
     mouse: POINT,
     /// Set by the keyboard: small movements from here must not undo a Tab press.
     anchor: Option<POINT>,
-    thumbnail: isize,
+    /// The slice the mouse is resting on, or None for the middle, and since when.
+    hover: Option<(Option<usize>, Instant)>,
+    thumbnail: Option<isize>,
+    /// One per slice while an app's windows are on the wheel.
+    slice_thumbnails: Vec<Option<isize>>,
 }
 
 struct Session {
@@ -100,6 +115,8 @@ struct Session {
     window: usize,
     show_at: Instant,
     shown: Option<Shown>,
+    /// `apps`, `current` and `selected` to go back to while one app's windows are on the wheel.
+    all: Option<(Vec<App>, bool, usize)>,
 }
 
 struct Wheel {
@@ -182,6 +199,11 @@ impl Wheel {
             {
                 self.open(s);
             }
+            if let Some(s) = &mut session
+                && s.rest(Instant::now())
+            {
+                self.draw(s);
+            }
         }
     }
 
@@ -202,13 +224,18 @@ impl Wheel {
         let centre = POINT { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 };
         let half = (layout.half * scale) as i32;
 
-        let _ = self.overlay.emit_to("wheel", "open", Open {
+        s.shown = Some(Shown {
             layout,
-            accent: apps::accent(),
-            apps: s.apps.iter().map(|a| Slice { name: &a.name, icon: &a.icon, count: a.windows.len() }).collect(),
-            current: s.current,
-            selection: s.selection(),
+            scale,
+            centre,
+            cursor,
+            mouse: centre,
+            anchor: None,
+            hover: None,
+            thumbnail: None,
+            slice_thumbnails: Vec::new(),
         });
+        self.draw(s);
         unsafe {
             let (x, y) = (centre.x - half, centre.y - half);
             // Move first: crossing to a monitor with another scale makes Windows resize the window.
@@ -218,9 +245,32 @@ impl Wheel {
             // From the centre, moving the mouse any way points at a slice.
             let _ = SetCursorPos(centre.x, centre.y);
         }
-        s.shown = Some(Shown { layout, scale, centre, cursor, mouse: centre, anchor: None, thumbnail: 0 });
-        self.preview(s);
         VISIBLE.store(true, SeqCst);
+    }
+
+    /// Draws every slice again, for the apps or for one app's windows.
+    fn draw(&self, s: &mut Session) {
+        let selection = s.selection();
+        let Some(shown) = &mut s.shown else { return };
+        shown.slice_thumbnails.drain(..).for_each(unregister);
+        if s.all.is_some() {
+            let count = s.apps.len();
+            shown.slice_thumbnails = (s.apps.iter().enumerate())
+                .map(|(i, app)| self.thumbnail(shown, app.windows[0], slice_thumbnail(&shown.layout, i, count)))
+                .collect();
+        }
+        let slices = s.apps.iter().enumerate().map(|(i, app)| {
+            let live = shown.slice_thumbnails.get(i).is_some_and(|t| t.is_some());
+            Slice { name: &app.name, icon: if live { "" } else { &app.icon }, count: app.windows.len() }
+        });
+        let _ = self.overlay.emit_to("wheel", "open", Open {
+            layout: shown.layout,
+            accent: apps::accent(),
+            apps: slices.collect(),
+            current: s.current,
+            selection,
+        });
+        self.preview(s);
     }
 
     fn select(&self, s: &mut Session) {
@@ -228,22 +278,26 @@ impl Wheel {
         self.preview(s);
     }
 
-    /// Windows draws the live thumbnail straight onto the overlay, above the page.
     fn preview(&self, s: &mut Session) {
         let source = s.target();
         let Some(shown) = &mut s.shown else { return };
+        unregister(shown.thumbnail.take());
+        shown.thumbnail = self.thumbnail(shown, source.0 as isize, shown.layout.preview);
+    }
+
+    /// Windows draws the live thumbnail straight onto the overlay, above the page.
+    fn thumbnail(&self, shown: &Shown, source: isize, area: [f64; 4]) -> Option<isize> {
+        let source = HWND(source as _);
         unsafe {
-            if shown.thumbnail != 0 {
-                let _ = DwmUnregisterThumbnail(shown.thumbnail);
-                shown.thumbnail = 0;
-            }
             if IsIconic(source).as_bool() {
-                return;
+                return None;
             }
-            let Ok(thumbnail) = DwmRegisterThumbnail(self.hwnd, source) else { return };
-            shown.thumbnail = thumbnail;
-            let Ok(size) = DwmQueryThumbnailSourceSize(thumbnail) else { return };
-            let [x, y, w, h] = shown.layout.preview.map(|v| v * shown.scale);
+            let thumbnail = DwmRegisterThumbnail(self.hwnd, source).ok()?;
+            let Ok(size) = DwmQueryThumbnailSourceSize(thumbnail) else {
+                unregister(Some(thumbnail));
+                return None;
+            };
+            let [x, y, w, h] = area.map(|v| v * shown.scale);
             let half = shown.layout.half * shown.scale;
             let fit = (w / size.cx.max(1) as f64).min(h / size.cy.max(1) as f64);
             let (tw, th) = (size.cx as f64 * fit, size.cy as f64 * fit);
@@ -259,19 +313,23 @@ impl Wheel {
                 fVisible: true.into(),
                 ..Default::default()
             });
+            Some(thumbnail)
         }
     }
 
     fn close(&self, session: Option<Session>) {
         let Some(shown) = session.and_then(|s| s.shown) else { return };
         VISIBLE.store(false, SeqCst);
-        unsafe {
-            if shown.thumbnail != 0 {
-                let _ = DwmUnregisterThumbnail(shown.thumbnail);
-            }
-            let _ = SetCursorPos(shown.cursor.x, shown.cursor.y);
-        }
+        unregister(shown.thumbnail);
+        shown.slice_thumbnails.into_iter().for_each(unregister);
+        let _ = unsafe { SetCursorPos(shown.cursor.x, shown.cursor.y) };
         let _ = self.overlay.emit_to("wheel", "close", ());
+    }
+}
+
+fn unregister(thumbnail: Option<isize>) {
+    if let Some(thumbnail) = thumbnail {
+        let _ = unsafe { DwmUnregisterThumbnail(thumbnail) };
     }
 }
 
@@ -291,7 +349,7 @@ fn begin(back: bool) -> Option<Session> {
         (false, false) => 0,
     };
     let show_at = Instant::now() + Duration::from_millis(settings.delay as u64);
-    Some(Session { apps, current, selected, window: 0, show_at, shown: None })
+    Some(Session { apps, current, selected, window: 0, show_at, shown: None, all: None })
 }
 
 impl Session {
@@ -303,6 +361,7 @@ impl Session {
             && let Some(shown) = &mut self.shown
         {
             shown.anchor = Some(shown.mouse);
+            shown.hover = None;
         }
         let selected = match msg {
             Msg::Step { back } => step(self.selected, back, count),
@@ -313,11 +372,19 @@ impl Session {
                     let from = |p: POINT| ((at.x - p.x) as f64, (at.y - p.y) as f64);
                     let near = |(dx, dy): (f64, f64)| dx.hypot(dy) < DEAD_ZONE * shown.scale;
                     let (dx, dy) = from(shown.centre);
-                    if near((dx, dy)) || shown.anchor.is_some_and(|p| near(from(p))) {
+                    let middle = near((dx, dy));
+                    let anchored = shown.anchor.is_some_and(|p| near(from(p)));
+                    let slice = slice_at(dx, dy, count);
+                    let on_ring = dx.hypot(dy) >= shown.layout.hub * shown.scale;
+                    let spot = (!anchored && (middle || on_ring)).then_some((!middle).then_some(slice));
+                    if shown.hover.map(|(spot, _)| spot) != spot {
+                        shown.hover = spot.map(|spot| (spot, Instant::now()));
+                    }
+                    if middle || anchored {
                         return false;
                     }
                     shown.anchor = None;
-                    slice_at(dx, dy, count)
+                    slice
                 }
                 None => return false,
             },
@@ -331,6 +398,34 @@ impl Session {
             (self.selected, self.window) = (selected, 0);
         }
         before != (self.selected, self.window)
+    }
+
+    /// Once the mouse has rested long enough, swaps the apps for one app's windows or back.
+    /// Returns whether it did.
+    fn rest(&mut self, now: Instant) -> bool {
+        let Some(shown) = &mut self.shown else { return false };
+        let Some((spot, since)) = shown.hover else { return false };
+        if now < since + HOVER {
+            return false;
+        }
+        match spot {
+            Some(slice) if self.all.is_none() && self.apps[slice].windows.len() > 1 => {
+                let app = &self.apps[slice];
+                let windows = app.windows.iter().map(|w| App { windows: vec![*w], ..app.clone() }).collect();
+                let current = self.current && slice == 0;
+                self.all = Some((std::mem::replace(&mut self.apps, windows), self.current, slice));
+                (self.current, self.selected) = (current, self.window);
+                // The mouse is still where the app was, which says nothing about which window.
+                shown.anchor = Some(shown.mouse);
+            }
+            None if self.all.is_some() => {
+                (self.apps, self.current, self.selected) = self.all.take().unwrap();
+            }
+            _ => return false,
+        }
+        self.window = 0;
+        shown.hover = None;
+        true
     }
 
     fn target(&self) -> HWND {
@@ -392,6 +487,52 @@ mod tests {
         assert_eq!(slice_at(-50.0, 0.0, 8), 6); // left
         assert_eq!(slice_at(-1.0, -50.0, 8), 0); // just left of the top wraps to 0
         assert_eq!(slice_at(30.0, 40.0, 1), 0);
+    }
+
+    #[test]
+    fn resting_on_an_app_shows_its_windows_and_resting_in_the_middle_goes_back() {
+        let app = |windows: &[isize]| App { name: "App".into(), icon: String::new(), windows: windows.to_vec() };
+        let mut s = Session {
+            apps: vec![app(&[1]), app(&[2, 3, 4])],
+            current: true,
+            selected: 0,
+            window: 0,
+            show_at: Instant::now(),
+            shown: Some(Shown {
+                layout: layout(440.0, 2, 760.0),
+                scale: 1.0,
+                centre: POINT::default(),
+                cursor: POINT::default(),
+                mouse: POINT::default(),
+                anchor: None,
+                hover: None,
+                thumbnail: None,
+                slice_thumbnails: Vec::new(),
+            }),
+            all: None,
+        };
+        let later = || Instant::now() + HOVER;
+        let mouse = |x, y| Msg::Mouse(POINT { x, y });
+
+        s.apply(mouse(0, -170)); // one window: nothing to show
+        assert!(!s.rest(later()));
+        s.apply(mouse(0, 60)); // points at the app, but from inside the hub
+        assert!(!s.rest(later()));
+        s.apply(mouse(0, 170));
+        assert!(!s.rest(Instant::now()));
+        assert!(s.rest(later()));
+        assert_eq!((s.apps.len(), s.target().0 as isize, s.current), (3, 2, false));
+
+        s.apply(mouse(5, 170)); // a small movement keeps the window
+        assert_eq!(s.target().0 as isize, 2);
+        s.apply(mouse(-150, 80));
+        assert_eq!(s.target().0 as isize, 4);
+        assert!(!s.rest(later())); // a window has nothing more to show
+
+        s.apply(mouse(0, 0)); // passing the middle is not resting there
+        assert!(!s.rest(Instant::now()));
+        assert!(s.rest(later()));
+        assert_eq!((s.apps.len(), s.selected, s.current), (2, 1, true));
     }
 
     #[test]

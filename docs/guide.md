@@ -7,7 +7,8 @@
 - Slice 1, at the top, is the app you're in. The rest follow clockwise, most recently used first.
 - The mouse works by direction. The pointer moves to the middle when the wheel opens, and goes back when it closes.
 - After you press Tab, small mouse movements are ignored so they can't undo your choice.
-- A number on an icon means that app has several windows. Scroll to pick one. Otherwise you get the latest.
+- A number on an icon means that app has several windows. Scroll to pick one, or rest the mouse on the icon
+  for a second to put all its windows on the wheel. Rest in the middle to go back. Otherwise you get the latest.
 - Minimised windows show their icon instead of a live preview.
 - Only windows on the current virtual desktop appear.
 - Ctrl+Alt+Tab still opens the normal Windows switcher.
