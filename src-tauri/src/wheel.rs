@@ -23,8 +23,10 @@ use crate::settings;
 const MARGIN: f64 = 24.0;
 /// Mouse travel before the mouse takes over the selection, in logical pixels.
 const DEAD_ZONE: f64 = 30.0;
-/// How long the mouse rests on an app before the wheel shows its windows, or in the middle to go back.
-const HOVER: Duration = Duration::from_secs(1);
+/// How long the mouse rests on an app before the wheel shows its windows.
+const HOVER: Duration = Duration::from_millis(100);
+/// How long it rests in the middle to go back. Longer, because picking a window can cross the middle.
+const BACK: Duration = Duration::from_secs(1);
 
 /// Sizes in logical pixels, measured from the centre of the wheel.
 #[derive(Clone, Copy, Serialize)]
@@ -158,7 +160,7 @@ impl Wheel {
             let msg = match &session {
                 None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
                 Some(s) => {
-                    let tick = Duration::from_millis(100);
+                    let tick = Duration::from_millis(20);
                     let wait = if s.shown.is_some() { tick } else { s.show_at - Instant::now() };
                     rx.recv_timeout(wait.min(tick))
                 }
@@ -405,7 +407,7 @@ impl Session {
     fn rest(&mut self, now: Instant) -> bool {
         let Some(shown) = &mut self.shown else { return false };
         let Some((spot, since)) = shown.hover else { return false };
-        if now < since + HOVER {
+        if now < since + if spot.is_some() { HOVER } else { BACK } {
             return false;
         }
         match spot {
@@ -530,8 +532,8 @@ mod tests {
         assert!(!s.rest(later())); // a window has nothing more to show
 
         s.apply(mouse(0, 0)); // passing the middle is not resting there
-        assert!(!s.rest(Instant::now()));
-        assert!(s.rest(later()));
+        assert!(!s.rest(later()));
+        assert!(s.rest(Instant::now() + BACK));
         assert_eq!((s.apps.len(), s.selected, s.current), (2, 1, true));
     }
 

@@ -20,7 +20,7 @@ Made for 64-bit Windows 11. [Install help](docs/install.md) covers the warning, 
 | Tap Alt+Tab | Jump to the previous app without showing the wheel |
 | Hold Alt, press Tab | Show the wheel |
 | Tab / Shift+Tab, mouse, or 1-9 | Pick an app |
-| Scroll, or rest the mouse on an app for a second | Choose between windows of the same app |
+| Scroll, or rest the mouse on an app | Choose between windows of the same app |
 | Release Alt, or click | Switch |
 | Esc | Cancel |
 
