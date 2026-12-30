@@ -7,7 +7,7 @@ You need 64-bit Windows 11. Windows 10 may work but has not been tested.
 1. Download `Wheel_x64-setup.exe` from the [latest release](https://github.com/lllons/wheel/releases/latest).
 2. Run it and accept the administrator prompt.
 3. Follow the installer. It installs to `C:\Program Files\Wheel`.
-4. Open **Wheel** from the Start menu if its icon isn't in the tray.
+4. Open **Wheel** from the Start menu if its icon isn't in the tray. From your next sign-in it starts by itself.
 
 Hold Alt and press Tab to try it. The tray icon may be behind the **^** arrow; drag it out to keep it visible.
 

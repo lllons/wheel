@@ -9,7 +9,7 @@ mouse towards it or keep tapping Tab.
 
 1. Download `Wheel_x64-setup.exe` from the [latest release](https://github.com/lllons/wheel/releases/latest).
 2. Run it and accept the administrator prompt. If Windows says it protected your PC, choose **More info**, then **Run anyway**.
-3. Open **Wheel** from the Start menu once if it isn't in the tray yet. After that it starts with Windows.
+3. Open **Wheel** from the Start menu if it isn't in the tray yet. The installer sets it to start with Windows.
 
 Made for 64-bit Windows 11. [Install help](docs/install.md) covers the warning, updating and uninstalling.
 

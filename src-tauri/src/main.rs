@@ -42,6 +42,10 @@ fn main() {
         ])
         .setup(|app| {
             settings::init(app.handle())?;
+            // The installer runs this so Wheel starts at sign-in even if it is never opened by hand.
+            if std::env::args().any(|arg| arg == "--register-startup") {
+                std::process::exit(0);
+            }
 
             let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
